@@ -1,0 +1,23 @@
+{
+ "none": {
+  "lr": 10.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 1.0
+ },
+ "gaussian": {
+  "lr": 5.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 4.0
+ },
+ "laplace": {
+  "lr": 10.0,
+  "rounds": 30,
+  "local_epochs": 1,
+  "clip_l1": 25.0,
+  "clip_l2": 1.0
+ }
+}

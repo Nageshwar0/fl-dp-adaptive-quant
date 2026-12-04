@@ -76,3 +76,66 @@ Observations:
   right metric.
 - Three best values sat at the edge of the grid (lr 10, Gaussian clip 2.0,
   Laplace 30 rounds), so a second tuning round was added (`isic/tune_extra.py`).
+
+## 2026-12-04: Tuning round 2 (validation only)
+
+`isic/tune_extra.py` checked the grid edges from round 1 (lr 5; Gaussian clip
+3 and 4; Laplace 10 and 20 rounds). Settings chosen for the first final run
+(`results_isic/final_settings.json`):
+
+| Mechanism | lr | Rounds × local steps | Clip |
+|---|---|---|---|
+| No noise | 10 | 100 × 5 | none |
+| Gaussian | 5 | 100 × 5 | L2 4.0 |
+| Laplace | 10 | 30 × 1 | L1 25 |
+
+## 2026-12-04: Final run v1 (test set, 5 seeds, settings tuned at ε = 5)
+
+100 runs, `results_isic/final/`, tables in `results_isic/summary.md`.
+Balanced accuracy (%), mean ± std over 5 seeds:
+
+| ε | Laplace | Gaussian |
+|---|---|---|
+| no noise | 52.64 | 52.64 |
+| 1 | 15.32 ± 0.95 | 25.33 ± 0.85 |
+| 2 | 17.57 ± 0.62 | 32.00 ± 1.27 |
+| 5 | 21.40 ± 0.45 | 39.65 ± 0.77 |
+| 10 | 23.76 ± 0.27 | 42.24 ± 0.53 |
+| 10,000 | 24.55 ± 0.00 | 44.04 ± 0.05 |
+
+Quantization (balanced accuracy %, traffic MiB over the run):
+
+| Scheme | No noise | Gaussian ε=5 | Laplace ε=5 | Traffic (no noise / Gaussian) |
+|---|---|---|---|---|
+| FP32 | 52.64 | 39.65 | 21.40 | 46.93 |
+| INT8 | 52.52 | 39.71 | 19.66 | 11.76 (−75%) |
+| Cosine | 52.51 | 39.36 | 20.27 | 29.53 (−37%) |
+| Dynamic | 52.62 | 40.16 | 19.29 | 24.85 (−47%) |
+
+Per-hospital balanced accuracy (%), no noise / Gaussian ε=5 / Laplace ε=5:
+0: 49.9 / 36.8 / 20.2; 1: 74.8 / 49.5 / 22.6; 2: 68.2 / 42.3 / 22.1;
+3: 46.2 / 34.1 / 21.1; 4: 49.6 / 46.5 / 35.0; 5: 64.6 / 55.8 / 34.8.
+
+Findings:
+- Gaussian beats Laplace at every ε, by 10 to 18 points; at ε = 1 Laplace is
+  close to chance (15% vs 12.5%).
+- Meaningful privacy costs accuracy: Gaussian at ε = 10 is about 10 points
+  below no noise.
+- Dynamic quantization keeps accuracy (52.62 vs 52.64 without noise; 40.16 vs
+  39.65 with Gaussian ε = 5) while sending 47% less data: the base paper's
+  main claim holds on real hospital data.
+- Noise hurts the large hospitals most (hospital 1: 74.8 to 49.5); the two
+  smallest hospitals lose much less.
+- The no-noise reference has zero spread across seeds because training
+  without noise and in FP32 is deterministic (zero start, full batches).
+
+Limitation found: settings were tuned only at ε = 5. At ε = 10,000 (almost
+no noise) Gaussian reaches only 44.0% and Laplace 24.6%, below the no-noise
+52.6%, because the ε = 5 settings (few steps, tight clipping) hold the model
+back when noise is tiny. The best Gaussian clip (4.0) was again the largest
+tried.
+
+Decision: tune every (mechanism, ε) pair separately, with larger clips
+(Gaussian up to 8, Laplace up to 100), then rerun the final experiments
+(`isic/tune_per_eps.py`, `isic/run_final_v2.py`). The v1 results above are
+kept unchanged in `results_isic/final/` for the record.

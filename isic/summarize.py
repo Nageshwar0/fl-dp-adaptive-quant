@@ -1,8 +1,10 @@
-"""Step 5: turn results_isic/final/*.json into tables (mean +- std over seeds).
+"""Step 5: turn a folder of final runs into tables (mean +- std over seeds).
 
-Writes results_isic/summary.md and prints it.
+    python -m isic.summarize            -> results_isic/final    -> summary.md
+    python -m isic.summarize final_v2   -> results_isic/final_v2 -> summary_final_v2.md
 """
 import glob
+import sys
 import json
 import re
 from collections import defaultdict
@@ -10,7 +12,8 @@ from collections import defaultdict
 import numpy as np
 
 runs = defaultdict(list)
-for f in glob.glob("results_isic/final/*.json"):
+SUB = sys.argv[1] if len(sys.argv) > 1 else "final"
+for f in glob.glob(f"results_isic/{SUB}/*.json"):
     r = json.load(open(f))
     key = re.sub(r"_s\d+$", "", r["config"]["name"])
     runs[key].append(r["summary"])
@@ -21,7 +24,7 @@ def stat(key, field, scale=100):
     return f"{np.mean(v):.2f} ± {np.std(v):.2f}" if v else "–"
 
 
-lines = ["# Fed-ISIC2019 results (test set, mean ± std over seeds)", ""]
+lines = [f"# Fed-ISIC2019 results: {SUB} (test set, mean ± std over seeds)", ""]
 lines += ["## Laplace vs Gaussian at the same privacy budget (FP32)", "",
           "| ε | Laplace bal. acc. (%) | Gaussian bal. acc. (%) | Laplace acc. (%) | Gaussian acc. (%) |",
           "|---|---|---|---|---|"]
@@ -46,5 +49,5 @@ for c in range(6):
     lines.append(f"| {c} | " + " | ".join(vals) + " |")
 
 text = "\n".join(lines)
-open("results_isic/summary.md", "w").write(text + "\n")
+open("results_isic/summary.md" if SUB == "final" else f"results_isic/summary_{SUB}.md", "w").write(text + "\n")
 print(text)
