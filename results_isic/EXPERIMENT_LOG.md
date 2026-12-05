@@ -205,3 +205,19 @@ The team chose to freeze the v2 results as the final extension results (no
 further tuning). Gaussian ε = 10 stays at clip 8; the next clip down scored
 only 0.35 points lower on validation, so more tuning would likely add well
 under 1 point. Next: update the paper and the poster with the v2 results.
+
+## 2026-12-05: Plan for v3 (goal: higher accuracy at the same ε = 1–10)
+
+Agreed with the team (compute budget about 20–25 hours). v2 stays as the
+fallback and is not changed.
+1. Stronger frozen backbones: ConvNeXt-Base (ImageNet-22k), EfficientNet-V2-M
+   (ImageNet-21k), DINOv2 ViT-B/14; EfficientNet-B0 (v2) as reference. Only
+   general-purpose weights, never a skin-image model (HAM10000/ISIC images are
+   inside Fed-ISIC2019). Picked on validation (`isic/screen_backbones.py`).
+2. Augmented views (8 per image), gradients averaged over views before clipping.
+3. Mini-batch (Poisson-sampled) training for Gaussian with the Opacus RDP
+   accountant; Laplace keeps full-batch training.
+4. Check all ε values against Google's `dp-accounting` library.
+5. Per-ε tuning, final runs (5 seeds), quantization at ε = 1, 5, 10.
+6. Flower demo with 6 hospital clients (MB and seconds per round).
+Left out: LoRA / full-network private fine-tuning (too costly for the budget).
