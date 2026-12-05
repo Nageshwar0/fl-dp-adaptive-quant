@@ -139,3 +139,69 @@ Decision: tune every (mechanism, ε) pair separately, with larger clips
 (Gaussian up to 8, Laplace up to 100), then rerun the final experiments
 (`isic/tune_per_eps.py`, `isic/run_final_v2.py`). The v1 results above are
 kept unchanged in `results_isic/final/` for the record.
+
+## 2026-12-05: Per-ε tuning (v2, validation only)
+
+`isic/tune_per_eps.py`, 150 runs, `results_isic/tuning_per_eps.json`.
+Best setting per (mechanism, ε), chosen by validation balanced accuracy
+(mean over the last 20% of rounds), saved in `final_v2_settings.json`:
+
+| Mechanism | ε | lr | Rounds × local steps | Clip | Val. bal. acc. |
+|---|---|---|---|---|---|
+| Gaussian | 1 | 5 | 50 × 2 | L2 2 | 27.4% |
+| Gaussian | 2 | 5 | 100 × 5 | L2 2 | 31.5% |
+| Gaussian | 5 | 5 | 100 × 5 | L2 4 | 37.0% |
+| Gaussian | 10 | 5 | 100 × 5 | L2 8 | 41.1% |
+| Gaussian | 10,000 | 10 | 100 × 5 | L2 8 | 49.3% |
+| Laplace | 1, 2, 5, 10 | 10 | 30 × 1 | L1 25 | 17.6 / 19.1 / 21.9 / 23.9% |
+| Laplace | 10,000 | 10 | 100 × 5 | L1 100 | 43.9% |
+
+Observations:
+- The best clip grows with ε for Gaussian (2 → 4 → 8): less noise lets the
+  model keep larger gradients.
+- Laplace keeps the same setting for ε = 1 to 10 (tight clip, few steps):
+  its noise grows with the number of steps, so it prefers short training.
+- Gaussian ε = 10 picked clip 8, the largest tried, but only 0.35 points
+  above clip 4, so the curve is flattening. At ε = 10,000 both picked the
+  largest clip, as expected with almost no noise.
+
+## 2026-12-05: Final run v2 (test set, 5 seeds, per-ε settings)
+
+100 runs, `results_isic/final_v2/`, tables in `results_isic/summary_final_v2.md`.
+75 of the 100 runs use the same setting as v1 and gave exactly the same
+numbers (the code is deterministic for a fixed seed). 25 runs changed:
+Gaussian ε = 1, 2, 10, 10,000 and Laplace ε = 10,000.
+
+Balanced accuracy (%), mean ± std over 5 seeds (plain accuracy in brackets):
+
+| ε | Laplace | Gaussian | Gap | Change vs v1 (Gaussian) |
+|---|---|---|---|---|
+| no noise | 52.64 (58.15) | 52.64 (58.15) | – | – |
+| 1 | 15.32 ± 0.95 (24.9) | 28.11 ± 0.54 (57.5) | 12.8 | +2.8 |
+| 2 | 17.57 ± 0.62 (30.9) | 32.41 ± 1.14 (56.9) | 14.8 | +0.4 |
+| 5 | 21.40 ± 0.45 (44.5) | 39.65 ± 0.77 (56.3) | 18.3 | 0 |
+| 10 | 23.76 ± 0.27 (54.1) | 43.58 ± 0.73 (53.3) | 19.8 | +1.3 |
+| 10,000 | 48.29 ± 0.16 (61.4) | 51.52 ± 0.14 (59.3) | 3.2 | +7.5 |
+
+Quantization and per-hospital results are unchanged from v1 (same ε = 5
+settings): Dynamic keeps 52.62 / 40.16 / 19.29% balanced accuracy for no
+noise / Gaussian ε = 5 / Laplace ε = 5 while sending 24.85 MiB instead of
+46.93 MiB (−47%).
+
+Findings:
+- Gaussian beats Laplace at every meaningful ε, by 13 to 20 points.
+- With per-ε tuning, ε = 10,000 is now close to no noise (Gaussian 51.5%,
+  Laplace 48.3% vs 52.6%), so the v1 gap at ε = 10,000 was a tuning effect,
+  not a bug.
+- Laplace at ε = 10 reaches 54% plain accuracy but only 24% balanced
+  accuracy: it mostly predicts the majority class. Plain accuracy alone
+  would hide this.
+- Meaningful privacy still costs accuracy: Gaussian ε = 10 is 9 points below
+  no noise; ε = 1 is 24.5 points below.
+
+## 2026-12-05: Decision: v2 results are final
+
+The team chose to freeze the v2 results as the final extension results (no
+further tuning). Gaussian ε = 10 stays at clip 8; the next clip down scored
+only 0.35 points lower on validation, so more tuning would likely add well
+under 1 point. Next: update the paper and the poster with the v2 results.
