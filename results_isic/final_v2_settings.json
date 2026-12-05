@@ -1,0 +1,79 @@
+{
+ "none": {
+  "lr": 10.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 1.0
+ },
+ "laplace_eps1": {
+  "lr": 10.0,
+  "rounds": 30,
+  "local_epochs": 1,
+  "clip_l1": 25.0,
+  "clip_l2": 1.0
+ },
+ "laplace_eps2": {
+  "lr": 10.0,
+  "rounds": 30,
+  "local_epochs": 1,
+  "clip_l1": 25.0,
+  "clip_l2": 1.0
+ },
+ "laplace_eps5": {
+  "lr": 10.0,
+  "rounds": 30,
+  "local_epochs": 1,
+  "clip_l1": 25.0,
+  "clip_l2": 1.0
+ },
+ "laplace_eps10": {
+  "lr": 10.0,
+  "rounds": 30,
+  "local_epochs": 1,
+  "clip_l1": 25.0,
+  "clip_l2": 1.0
+ },
+ "laplace_eps10000": {
+  "lr": 10.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 100.0,
+  "clip_l2": 1.0
+ },
+ "gaussian_eps1": {
+  "lr": 5.0,
+  "rounds": 50,
+  "local_epochs": 2,
+  "clip_l1": 8.0,
+  "clip_l2": 2.0
+ },
+ "gaussian_eps2": {
+  "lr": 5.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 2.0
+ },
+ "gaussian_eps5": {
+  "lr": 5.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 4.0
+ },
+ "gaussian_eps10": {
+  "lr": 5.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 8.0
+ },
+ "gaussian_eps10000": {
+  "lr": 10.0,
+  "rounds": 100,
+  "local_epochs": 5,
+  "clip_l1": 8.0,
+  "clip_l2": 8.0
+ }
+}
