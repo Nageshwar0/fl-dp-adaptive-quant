@@ -39,19 +39,29 @@ def dihedral_views(x):
 
 
 @torch.no_grad()
-def extract(split, net, tf, device, batch_size, workers):
+def extract(split, net, tf, device, batch_size, workers, limit=None):
+    if limit:
+        split = split.select(range(min(limit, len(split))))
     dl = torch.utils.data.DataLoader(Images(split, tf), batch_size=batch_size,
-                                     num_workers=workers, shuffle=False)
-    feats, labels, centers, t0 = [], [], [], time.time()
+                                     num_workers=workers, shuffle=False, pin_memory=True)
+    feats, labels, centers, t0, n = [], [], [], time.time(), 0
     for b, (x, y, c) in enumerate(dl):
         x = x.to(device, non_blocking=True)
+        B = x.shape[0]
+        # all 8 views in ONE forward pass, as contiguous channels-last tensors
+        xv = torch.cat([v.contiguous() for v in dihedral_views(x)])  # (8B, 3, H, W)
+        xv = xv.contiguous(memory_format=torch.channels_last)
         with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
-            f = torch.stack([net(v) for v in dihedral_views(x)], dim=1)  # (B, 8, D)
-        feats.append(f.float().cpu().numpy().astype(np.float16))
+            f = net(xv)                                                # (8B, D)
+        f = f.float().view(N_VIEWS, B, -1).permute(1, 0, 2)          # (B, 8, D)
+        feats.append(f.cpu().numpy().astype(np.float16))
         labels.append(y.numpy())
         centers.append(c.numpy())
-        if (b + 1) % 20 == 0:
-            print(f"  {(b + 1) * batch_size}/{len(split)} images, {time.time() - t0:.0f}s", flush=True)
+        n += B
+        if (b + 1) % 10 == 0 or b == 0:
+            dt = time.time() - t0
+            print(f"  {n}/{len(split)} images, {dt:.0f}s, {n / dt:.1f} images/s "
+                  f"(~{(len(split) - n) / max(n / dt, 1e-9) / 60:.0f} min left)", flush=True)
     return (np.concatenate(feats), np.concatenate(labels).astype(np.int64),
             np.concatenate(centers).astype(np.int64))
 
@@ -62,15 +72,19 @@ def main():
     ap.add_argument("--backbone", default="convnext_base")
     ap.add_argument("--reference", default=None,
                     help="step-1 features of the same backbone: view 0 must match them")
-    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--batch-size", type=int, default=32, help="images per batch (x8 views on the GPU)")
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--speed-test", type=int, default=0,
+                    help="only time this many train images, print the speed and stop")
     args = ap.parse_args()
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print("device:", device, flush=True)
+    print("device:", device, torch.cuda.get_device_name(0) if device.type == "cuda" else "", flush=True)
+    torch.backends.cudnn.benchmark = True
     spec = BACKBONES[args.backbone]
     net = timm.create_model(spec["timm"], pretrained=True, num_classes=0, **spec["kw"]).eval().to(device)
+    net = net.to(memory_format=torch.channels_last)
     cfg = resolve_model_data_config(net)
     if args.backbone == "dinov2_b":
         cfg["input_size"] = (3, 224, 224)
@@ -78,6 +92,13 @@ def main():
     print(args.backbone, spec["timm"], cfg["input_size"], flush=True)
 
     ds = load_dataset("flwrlabs/fed-isic2019")
+    if args.speed_test:
+        t0 = time.time()
+        extract(ds["train"], net, tf, device, args.batch_size, args.workers, limit=args.speed_test)
+        rate = args.speed_test / (time.time() - t0)
+        total = len(ds["train"]) + len(ds["test"])
+        print(f"SPEED TEST: {rate:.1f} images/s -> full run about {total / rate / 60:.0f} min", flush=True)
+        return
     out = {}
     for split, tag in [("train", "tr"), ("test", "te")]:
         print(f"extracting {split} ({N_VIEWS} views per image) ...", flush=True)

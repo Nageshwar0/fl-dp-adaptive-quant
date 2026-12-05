@@ -249,3 +249,8 @@ Laplace is weak with every backbone (19–22%).
 image (dermoscopy has no fixed orientation). Training will average each
 image's gradient over its 8 views before clipping, so the image still counts
 once for privacy. View 0 is checked against the step-1 features.
+
+2026-12-05, step 2 first attempt: stopped. It ran on the GPU (`device: cuda`)
+but at about 0.5 images/s (over 10 h estimated). Fix: all 8 views in one
+forward pass as contiguous channels-last tensors, cuDNN benchmark on, and a
+short speed test before the full run.
