@@ -221,3 +221,31 @@ fallback and is not changed.
 5. Per-ε tuning, final runs (5 seeds), quantization at ε = 1, 5, 10.
 6. Flower demo with 6 hospital clients (MB and seconds per round).
 Left out: LoRA / full-network private fine-tuning (too costly for the budget).
+
+## 2026-12-05: v3 step 1, backbone screening (validation only)
+
+Kaggle T4, about 70 minutes. Features in the Kaggle output `v3_step1/features/`
+(not in the repo, too large); scores in `v3_step1/screening.json`. Same v2
+training code; best of 2 runs (no noise) and 6 runs (Gaussian ε = 5) each.
+The EfficientNet-B0 scores are exactly the v2 validation scores, so the
+pipeline is unchanged.
+
+| Backbone | Features | No noise | Gaussian ε = 5 | Laplace ε = 5 |
+|---|---|---|---|---|
+| EfficientNet-B0 (v2) | 1280 | 50.44 | 37.01 | 21.89 |
+| ConvNeXt-Base (IN-22k) | 1024 | **52.41** | **40.23** | 20.64 |
+| EfficientNet-V2-M (IN-21k) | 1280 | 51.68 | 37.72 | 19.55 |
+| DINOv2 ViT-B/14 | 768 | 48.73 | 37.95 | 19.09 |
+
+Validation balanced accuracy (%), mean over the last 20% of rounds.
+ConvNeXt-Base is best (+2.0 points without noise, +3.2 with Gaussian ε = 5)
+and is chosen for the rest of v3. The gain from a stronger frozen backbone is
+small: the linear head on frozen ImageNet features is the main limit.
+Laplace is weak with every backbone (19–22%).
+
+## 2026-12-05: v3 step 2 (code): 8 augmented views with ConvNeXt-Base
+
+`isic/extract_views_v3.py`: features of the 8 flips/90° rotations of every
+image (dermoscopy has no fixed orientation). Training will average each
+image's gradient over its 8 views before clipping, so the image still counts
+once for privacy. View 0 is checked against the step-1 features.
