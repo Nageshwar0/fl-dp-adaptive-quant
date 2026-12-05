@@ -254,3 +254,27 @@ once for privacy. View 0 is checked against the step-1 features.
 but at about 0.5 images/s (over 10 h estimated). Fix: all 8 views in one
 forward pass as contiguous channels-last tensors, cuDNN benchmark on, and a
 short speed test before the full run.
+
+## 2026-12-06: v3 step 2 done (augmented views)
+
+Kaggle GPU (second attempt, after the speed fix): 33.7 images/s, about 13 min.
+`convnext_base_views.npz`: train (18,597 × 8 × 1024), test (4,650 × 8 × 1024),
+float16, 335 MB, kept on Kaggle. Check: view 0 equals the step-1 ConvNeXt
+features (cosine min 1.0000 for train and test).
+
+## 2026-12-06: v3 step 3 (code): training with views + mini-batch Gaussian
+
+- `isic/federated_v3.py`: each image's gradient is averaged over its 8 views and
+  then clipped (L2 norm computed exactly from the views' Gram matrices; checked
+  against explicit per-image gradients on real features, error about 1e-7).
+  Gaussian uses Poisson-sampled mini-batches with rate q; Laplace and no noise
+  stay full batch. Model, class weights, FedAvg and quantization are unchanged.
+- `isic/privacy_v3.py`: Opacus RDP accountant for the sampled Gaussian; v2
+  accountant for full-batch steps.
+- `isic/check_accounting.py`: compares our ε with Google's dp-accounting (RDP
+  and PLD); stops the run if ours is more than 3% optimistic.
+- `isic/tune_v3.py`: 149 validation runs (Gaussian: lr 5/10, clip 2/4/8,
+  q·E 0.05·10, 0.1·5, 0.25·5, plus full batch at ε = 5; Laplace: lr 5/10,
+  clip 25/50, schedules 30×1 and 50×2, wider at ε = 10,000; no noise lr 5/10/20).
+- `isic/run_final_v3.py`, `isic/summarize_v3.py`: 160 final runs (5 seeds),
+  quantization at ε = 1, 5, 10; can be split by seed over several accounts.
