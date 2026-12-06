@@ -418,3 +418,64 @@ Findings:
   The saving on the wire is smaller than the 47% bit count because 9- to
   16-bit values are sent as 16-bit integers.
 - Per-hospital balanced accuracy (FP32): 42.2, 58.7, 57.4, 33.5, 44.1, 80.2.
+
+## 2026-12-06: Literature check (novelty)
+
+Memo with checked DOIs: `paper_notes/related_work_novelty.md`.
+- DP federated learning on Fed-ISIC2019 already exists (APPFL, Li et al.
+  2024), so the paper does not claim to be first.
+- Safe novelty: Laplace vs Gaussian at matched total (ε, δ) with one
+  accountant checked against dp-accounting, on naturally split hospital data;
+  per-hospital gain from collaboration under DP; measured Flower deployment.
+- Our frozen-feature baseline (52.6–53.8%) matches a published frozen
+  EfficientNet-B0 FedAvg result (54.8%, Malkani 2026); fine-tuned networks
+  reach about 75% (Siomos et al. 2024): a limitation to state.
+- Laplace's collapse in high dimension agrees with Mohammady et al. 2026.
+
+## 2026-12-06: v3 step 4 done: final test results (5 seeds), experiments complete
+
+3 accounts (seeds 0–1, 2–3, 4), 110 runs, all present, ε spent equals the
+targets in every run. Raw runs: `v3_step4_s01/`, `v3_step4_s23/`,
+`v3_step4_s4/`; tables: `results_isic/v3/v3_final/`.
+
+### Laplace vs Gaussian, federated, test balanced accuracy (%), mean ± std
+
+| ε | Laplace v3 | Gaussian v3 | Gaussian v2 | Change (Gaussian) | Gap G − L (v3) |
+|---|---|---|---|---|---|
+| no noise | 53.80 | 53.80 | 52.64 | +1.2 | – |
+| 1 | 16.25 ± 0.91 | 29.58 ± 1.26 | 25.33 | +4.3 | 13.3 |
+| 2 | 17.50 ± 1.15 | 35.08 ± 1.56 | 32.00 | +3.1 | 17.6 |
+| 5 | 19.84 ± 1.10 | 43.53 ± 1.53 | 39.65 | +3.9 | 23.7 |
+| 10 | 20.76 ± 1.46 | 46.72 ± 0.96 | 43.58 | +3.1 | 26.0 |
+| 10,000 | (v2: 48.29) | 52.64 ± 0.42 | 51.52 | +1.1 | – |
+
+Laplace v3 is not better than v2 (v2: 15.32 / 17.57 / 21.40 / 23.76).
+
+### Quantization (Gaussian), balanced accuracy (%) and total traffic
+
+| Scheme | No noise | ε = 1 | ε = 5 | ε = 10 | Traffic MiB |
+|---|---|---|---|---|---|
+| FP32 | 53.80 | 29.58 | 43.53 | 46.72 | 37.55 |
+| INT8 | 53.87 | 29.72 | 44.03 | 47.51 | 9.42 (−75%) |
+| Cosine | 53.93 | 30.69 | 44.62 | 48.19 | 23.64 (−37%) |
+| Dynamic | 53.83 | 28.97 | 41.82 | 46.47 | 19.89 (−47%) |
+
+### Each hospital: alone vs federated vs pooled (own test images, %)
+
+Mean over the 6 hospitals: no noise 62.0 / 59.7 / 60.4; ε = 1 31.0 / 33.5 /
+42.1; ε = 5 44.1 / 51.9 / 56.3; ε = 10 48.2 / 55.8 / 55.9.
+At ε = 5, federated vs alone: hospital 0 −4.0, 1 +6.6, 2 +15.3, 3 −6.9,
+4 −4.1, 5 +40.1 (25.6 → 65.8).
+
+### Findings
+- v3 raises federated Gaussian accuracy by 3–4 points at every ε; Gaussian
+  beats Laplace by 13–26 points, and the gap grows with ε.
+- With privacy, federated learning beats training alone on average
+  (+7.8 points at ε = 5, +7.6 at ε = 10) and nearly matches pooling at ε = 10
+  (55.8 vs 55.9) without moving any image. At ε = 1 pooling is clearly better.
+- The benefit is uneven: the smallest hospital gains most (+40 points), the
+  three HAM hospitals (1, 2, 5) gain, while hospitals 0 (BCN), 3 and 4 (MSK)
+  do better alone. They lose with pooling too, so this is data heterogeneity,
+  not a federated effect.
+- INT8 keeps accuracy (even +0.5–0.8 points) with 75% less traffic; Cosine is
+  best on accuracy (−37% traffic); Dynamic costs 1.7 points at ε = 5 (−47%).
