@@ -376,3 +376,16 @@ Findings:
 - The federated gain is much smaller than the pooled gain (pooled test 51.6%
   at ε = 5): in federated DP every hospital adds its own noise to its own
   update, so the total noise is higher than one noisy pooled model.
+
+## 2026-12-06: v3 step 4 started; Flower deployment test (code)
+
+Step 4 runs on 3 accounts in parallel (seeds 0–1, 2–3, 4), using the tuned
+settings above. First result (seed 0): federated, no noise, 53.80% test
+balanced accuracy (v2: 52.64%).
+
+`isic/flower_demo.py`: the same v3 training, but the server and each of the
+6 hospitals run as separate processes talking over gRPC with Flower (pinned
+flwr 1.11.1). Clipping and noise run inside each hospital process; the server
+only receives private, quantized updates. Measures real serialized bytes per
+round, seconds per round and final test accuracy, for Gaussian ε = 5 with
+FP32 and with Dynamic quantization.
