@@ -302,3 +302,77 @@ images) and pooled (all images in one place), no noise and Gaussian at
 (lr, clip, q), then 5 seeds on the test set. Runs on a teammate's Kaggle
 account while the main v3 tuning finishes; `--part local` / `--part pooled`
 can be split over two accounts.
+
+## 2026-12-06: Decision: cut step 4 to stay near the compute budget
+
+Compute used so far is about 18–20 h (about 2.2 h lost to the slow first
+step-2 attempt; tuning took about 12 h instead of 3–5 h because full-batch
+Laplace with 8 views is slow). The team agreed to cut step 4:
+kept, 5 seeds: no noise; Gaussian at ε = 1, 2, 5, 10, 10,000; Laplace at
+ε = 1, 2, 5, 10; quantization (INT8, Cosine, Dynamic) for no noise and Gaussian
+at ε = 1, 5, 10. Left out of v3: Laplace at ε = 10,000 and Laplace with
+quantization (reported from v2). 110 final runs, split by seed over 3 accounts.
+
+## 2026-12-06: v3 baselines done (local-only and pooled), test set, 5 seeds
+
+Two teammates' Kaggle accounts (CPU). `v3_baselines_local/` (120 runs),
+`v3_baselines_pooled/` (20 runs). ε spent matches the targets (1, 5, 10).
+Balanced accuracy (%) on each hospital's own test images, mean of 5 seeds:
+
+| Hospital | Local none | Local ε=1 | Local ε=5 | Local ε=10 | Pooled none | Pooled ε=1 | Pooled ε=5 | Pooled ε=10 |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 56.4 | 32.6 | 44.3 | 48.2 | 53.1 | 32.9 | 45.8 | 48.8 |
+| 1 | 77.2 | 35.3 | 58.1 | 59.7 | 68.6 | 45.4 | 69.2 | 68.6 |
+| 2 | 73.8 | 28.0 | 44.0 | 51.9 | 69.0 | 43.1 | 61.9 | 62.7 |
+| 3 | 57.2 | 28.7 | 41.3 | 46.2 | 39.6 | 33.1 | 39.9 | 37.7 |
+| 4 | 63.0 | 40.9 | 51.1 | 55.7 | 55.6 | 49.3 | 53.3 | 50.7 |
+| 5 | 44.1 | 20.3 | 25.6 | 27.3 | 76.4 | 48.7 | 67.5 | 66.6 |
+| Mean | 62.0 | 31.0 | 44.1 | 48.2 | 60.4 | 42.1 | 56.3 | 55.9 |
+
+Pooled model on all test images: no noise 56.52, ε = 1 36.90 ± 1.39,
+ε = 5 51.61 ± 0.83, ε = 10 53.08 ± 0.89.
+
+Findings (federated v3 comparison still to come):
+- Without privacy, a hospital training alone is about as good as pooling on
+  average (62.0 vs 60.4), and better for hospitals 3 and 4: their own model
+  fits their own image style.
+- With privacy, pooling wins clearly (ε = 5: 56.3 vs 44.1 on average). The
+  same ε costs a small dataset far more accuracy, so sharing helps most when
+  privacy is on.
+- The smallest hospital (5, 351 images) gains the most from pooling:
+  ε = 5, 25.6 alone vs 67.5 pooled.
+- The pooled model with Gaussian ε = 5 reaches 51.6% on all test images,
+  versus 39.7% for the v2 federated model at the same ε: the v3 pipeline
+  (ConvNeXt, 8 views, mini-batch Gaussian) is a large improvement.
+
+## 2026-12-06: v3 step 3 done: tuning (validation), federated
+
+Stopped by Kaggle's 12-hour limit after 142 of 149 runs; the output was kept
+(`results_isic/v3/tuning_v3.json`). The 7 missing runs are Laplace at
+ε = 10,000 with lr 10, which step 4 no longer uses.
+
+Best setting per (mechanism, ε), validation balanced accuracy (%), mean over
+the last 20% of rounds, compared with the v2 tuning (EfficientNet-B0):
+
+| Setting | lr | clip | q | Rounds × steps | v3 val. | v2 val. |
+|---|---|---|---|---|---|---|
+| No noise | 10 | – | 1 | 100 × 5 | 52.3 | 50.4 |
+| Gaussian ε = 1 | 5 | L2 2 | 0.10 | 100 × 5 | 32.1 | 27.4 |
+| Gaussian ε = 2 | 5 | L2 2 | 0.25 | 100 × 5 | 37.0 | 31.5 |
+| Gaussian ε = 5 | 5 | L2 4 | 0.25 | 100 × 5 | 41.6 | 37.0 |
+| Gaussian ε = 10 | 10 | L2 4 | 0.25 | 100 × 5 | 43.2 | 41.1 |
+| Gaussian ε = 10,000 | 10 | L2 8 | 0.10 | 100 × 5 | 51.4 | 49.3 |
+| Laplace ε = 1 | 5 | L1 25 | 1 | 30 × 1 | 16.3 | 17.6 |
+| Laplace ε = 2 | 5 | L1 25 | 1 | 30 × 1 | 18.0 | 19.1 |
+| Laplace ε = 5 | 10 | L1 25 | 1 | 30 × 1 | 20.7 | 21.9 |
+| Laplace ε = 10 | 10 | L1 50 | 1 | 30 × 1 | 22.5 | 23.9 |
+
+Findings:
+- Federated Gaussian gains 2–5.5 points on validation over v2 at every ε.
+- Mini-batches help a little: at ε = 5 the best full-batch (q = 1) score is
+  40.2 against 41.6 with q = 0.25.
+- Laplace does not gain (about 1 point lower than v2): its full-batch L1
+  noise dominates whatever the features.
+- The federated gain is much smaller than the pooled gain (pooled test 51.6%
+  at ε = 5): in federated DP every hospital adds its own noise to its own
+  update, so the total noise is higher than one noisy pooled model.

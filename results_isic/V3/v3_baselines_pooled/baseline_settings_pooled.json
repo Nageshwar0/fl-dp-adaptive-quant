@@ -1,0 +1,36 @@
+{
+ "pooled": {
+  "none": {
+   "lr": 10.0,
+   "rounds": 100,
+   "local_epochs": 5,
+   "clip_l2": 4.0,
+   "q": 1.0,
+   "val": 0.5569644380955898
+  },
+  "gaussian_eps1": {
+   "lr": 5.0,
+   "rounds": 100,
+   "local_epochs": 5,
+   "clip_l2": 2.0,
+   "q": 0.25,
+   "val": 0.3694436372810214
+  },
+  "gaussian_eps5": {
+   "lr": 10.0,
+   "rounds": 100,
+   "local_epochs": 5,
+   "clip_l2": 4.0,
+   "q": 0.25,
+   "val": 0.4744834775439739
+  },
+  "gaussian_eps10": {
+   "lr": 10.0,
+   "rounds": 100,
+   "local_epochs": 5,
+   "clip_l2": 8.0,
+   "q": 0.25,
+   "val": 0.5049519203815
+  }
+ }
+}
