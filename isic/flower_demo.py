@@ -26,6 +26,19 @@ import numpy as np
 PORT = "127.0.0.1:8080"
 
 
+def import_flwr():
+    """Import Flower without TensorFlow.
+
+    Flower imports TensorFlow only for optional TensorBoard logging, which we do
+    not use. On Kaggle, the preinstalled TensorFlow needs a newer protobuf than
+    Flower 1.11 allows, and importing it crashes. Marking it as missing makes
+    Flower skip it (it catches ModuleNotFoundError).
+    """
+    sys.modules.setdefault("tensorflow", None)
+    import flwr as fl
+    return fl
+
+
 # ------------------------------------------------------- wire format ---
 def encode(W, bits, rng):
     """Stochastic uniform quantization to `bits`, sent as small integers + one scale per class."""
@@ -60,7 +73,7 @@ def settings(tuning_path, mech_key):
 
 # -------------------------------------------------------------- client ---
 def client_main(args):
-    import flwr as fl
+    fl = import_flwr()
     from isic.federated import bits_for, class_weights, importance
     from isic.federated_v3 import DEFAULTS, clipped_grad_sum, load_views
     from isic.privacy_v3 import calibrate
@@ -97,7 +110,7 @@ def client_main(args):
 
 # -------------------------------------------------------------- server ---
 def server_main(args):
-    import flwr as fl
+    fl = import_flwr()
     from flwr.common import ndarrays_to_parameters, parameters_to_ndarrays
     from isic.federated import K_CLASSES, bits_for, evaluate
     from isic.federated_v3 import load_views
