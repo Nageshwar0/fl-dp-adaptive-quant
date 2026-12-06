@@ -389,3 +389,32 @@ flwr 1.11.1). Clipping and noise run inside each hospital process; the server
 only receives private, quantized updates. Measures real serialized bytes per
 round, seconds per round and final test accuracy, for Gaussian ε = 5 with
 FP32 and with Dynamic quantization.
+
+2026-12-06, Flower test, first attempt failed at start-up: Flower 1.11 pins
+protobuf 4.25, and importing Kaggle's preinstalled TensorFlow (Flower's
+optional TensorBoard logging) then fails. Fix in `isic/flower_demo.py`: mark
+TensorFlow as missing before importing Flower, so Flower skips that feature.
+
+## 2026-12-06: Flower deployment test done (Gaussian ε = 5, seed 0)
+
+Friend C's Kaggle (CPU), Flower 1.11.1, 1 server + 6 hospital processes over
+gRPC, 100 rounds. `results_isic/v3/v3_flower/`.
+
+| | FP32 | Dynamic |
+|---|---|---|
+| Test balanced accuracy | 43.52% | 43.14% |
+| Upload per hospital per round (real bytes) | 32.2 KB | 19.6 KB on average (27 KB → 8.4 KB) |
+| Total upload, all hospitals, 100 rounds | 18.8 MiB | 11.5 MiB (−39%) |
+| Total download | 18.8 MiB | 14.8 MiB |
+| Seconds per round (wall clock) | 0.84 | 0.86 |
+| Hospital compute per round | 0.22 s | 0.22 s |
+| Whole training | 84 s | 86 s |
+
+Findings:
+- The full private method runs as a real client–server system with a
+  standard framework; one round takes under a second and each hospital
+  sends about 32 KB (FP32) or 8–27 KB (Dynamic) per round.
+- Dynamic quantization cuts the real upload by 39% at a cost of 0.4 points.
+  The saving on the wire is smaller than the 47% bit count because 9- to
+  16-bit values are sent as 16-bit integers.
+- Per-hospital balanced accuracy (FP32): 42.2, 58.7, 57.4, 33.5, 44.1, 80.2.
