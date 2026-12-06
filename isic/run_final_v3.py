@@ -40,14 +40,19 @@ def pick(rows):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("features")
-    ap.add_argument("--tuning", required=True)
+    ap.add_argument("--tuning", required=True, nargs="+", help="one or more tuning_v3*.json files (merged)")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--seeds", type=int, nargs="+", default=SEEDS,
                     help="run only these seeds (to split the work over several Kaggle accounts)")
     args = ap.parse_args()
     runs_dir = os.path.join(args.out_dir, "final_v3")
     os.makedirs(runs_dir, exist_ok=True)
-    best = pick(json.load(open(args.tuning)))
+    rows = []
+    for f in args.tuning:
+        rows += json.load(open(f))
+    rows = list({r["config"]["name"]: r for r in rows}.values())  # drop duplicates
+    print(len(rows), "tuning runs found in", args.tuning)
+    best = pick(rows)
     json.dump(best, open(os.path.join(args.out_dir, "final_v3_settings.json"), "w"), indent=1)
 
     clients, _, test = load_views(args.features, val_frac=0.0)

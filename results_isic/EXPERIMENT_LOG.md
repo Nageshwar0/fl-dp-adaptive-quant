@@ -278,3 +278,27 @@ features (cosine min 1.0000 for train and test).
   clip 25/50, schedules 30×1 and 50×2, wider at ε = 10,000; no noise lr 5/10/20).
 - `isic/run_final_v3.py`, `isic/summarize_v3.py`: 160 final runs (5 seeds),
   quantization at ε = 1, 5, 10; can be split by seed over several accounts.
+
+## 2026-12-06: v3 step 3 running; accounting check PASSED
+
+`check_accounting.py` on Kaggle: our ε matches Google's dp-accounting RDP
+accountant in all 24 settings (largest gap 0.34%); dp-accounting's tighter PLD
+accountant gives 5–9% lower ε, so our ε values are slightly conservative.
+
+Tuning is slower than planned: full-batch Laplace with 8 views takes about
+8.75 s per step, so each ε = 10,000 Laplace run with 100 × 5 steps takes about
+73 min. At 7.3 h the run was at job 124/149 and will not finish the last jobs
+within Kaggle's 12-hour limit. Fix: `tune_v3.py --jobs FIRST LAST` runs a range
+of jobs on another account (jobs 132–149 in parallel); `run_final_v3.py
+--tuning` accepts several tuning files and merges them.
+
+## 2026-12-06: v3 baselines (code): local-only and pooled
+
+Agreed with the team: add the two standard federated-learning comparisons, so
+the paper can say whether joining the federation helps each hospital.
+`isic/baselines_v3.py`: local (each hospital alone, scored on its own test
+images) and pooled (all images in one place), no noise and Gaussian at
+ε = 1, 5, 10, same features and code as v3; 38 validation tuning runs per model
+(lr, clip, q), then 5 seeds on the test set. Runs on a teammate's Kaggle
+account while the main v3 tuning finishes; `--part local` / `--part pooled`
+can be split over two accounts.

@@ -40,6 +40,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("features")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--jobs", type=int, nargs=2, default=None, metavar=("FIRST", "LAST"),
+                    help="run only jobs FIRST..LAST (1-based, as numbered in the log), e.g. 132 149")
     args = ap.parse_args()
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     clients, val, _ = load_views(args.features, val_frac=0.1, seed=0)
@@ -49,6 +51,8 @@ def main():
     print(len(js), "tuning runs", flush=True)
     for i, kw in enumerate(js):
         if kw["name"] in done:
+            continue
+        if args.jobs and not (args.jobs[0] <= i + 1 <= args.jobs[1]):
             continue
         cfg = dict(DEFAULTS, **kw)
         cfg["eval_every"] = max(1, cfg["rounds"] // 20)
